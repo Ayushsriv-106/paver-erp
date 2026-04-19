@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paver Block ERP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface-2: #f1efe8;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.15);
+    --text: #1a1a1a;
+    --text-secondary: #5f5e5a;
+    --text-muted: #888780;
+    --brand: #185FA5;
+    --brand-bg: #E6F1FB;
+    --success: #0F6E56;
+    --success-bg: #E1F5EE;
+    --warning: #854F0B;
+    --warning-bg: #FAEEDA;
+    --danger: #A32D2D;
+    --danger-bg: #FCEBEB;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header h1 { margin: 0; font-size: 18px; font-weight: 500; }
+  .header .sub { margin: 2px 0 0; font-size: 12px; color: var(--text-secondary); }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #sync-status { font-size: 12px; color: var(--text-muted); padding: 4px 10px; border-radius: var(--radius); background: var(--surface-2); }
+  #sync-status.ok { color: var(--success); background: var(--success-bg); }
+  #sync-status.err { color: var(--danger); background: var(--danger-bg); }
+  #sync-status.working { color: var(--warning); background: var(--warning-bg); }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin-bottom: 14px;
+    background: var(--surface);
+    padding: 6px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+  }
+  .tab-btn {
+    padding: 8px 14px;
+    font-size: 13px;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-radius: var(--radius);
+    font-family: inherit;
+  }
+  .tab-btn:hover { background: var(--surface-2); color: var(--text); }
+  .tab-btn.active { background: var(--surface-2); color: var(--text); font-weight: 500; }
+
+  .panel { animation: fade 0.2s; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .metric { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .metric-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; }
+  .metric-value { font-size: 20px; font-weight: 500; }
+
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 700px) { .chart-grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 14px;
+  }
+  .card-title { font-size: 14px; font-weight: 500; margin: 0 0 12px; }
+  .chart-wrap { position: relative; height: 220px; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; font-weight: 500; }
+  input, select, button {
+    font-family: inherit;
+    font-size: 13px;
+  }
+  input, select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 2px rgba(24,95,165,0.15); }
+  button {
+    padding: 7px 14px;
+    border: 0.5px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  button:hover { background: var(--surface-2); }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--brand-bg); color: var(--brand); border-color: var(--brand); }
+  .btn-success { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+  .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: var(--danger); }
+
+  .form-footer { display: flex; gap: 8px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+  .form-footer .spacer { flex: 1; }
+  .amount-display { font-size: 13px; color: var(--text-secondary); }
+  .amount-display strong { color: var(--text); font-weight: 500; }
+
+  .table-header, .table-row {
+    display: grid;
+    gap: 8px;
+    padding: 8px 4px;
+    font-size: 13px;
+    align-items: center;
+  }
+  .table-header {
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 0.5px solid var(--border-strong);
+  }
+  .table-row { border-bottom: 0.5px solid var(--border); }
+  .table-row:last-child { border-bottom: none; }
+  .list-wrap { max-height: 420px; overflow-y: auto; margin-top: 8px; }
+
+  .del-btn {
+    background: transparent;
+    border: 0.5px solid var(--border-strong);
+    color: var(--danger);
+    padding: 3px 9px;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: var(--radius);
+  }
+  .del-btn:hover { background: var(--danger-bg); }
+
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: var(--radius); display: inline-block; font-weight: 500; }
+  .badge-urgent { background: var(--danger-bg); color: var(--danger); }
+  .badge-high { background: var(--warning-bg); color: var(--warning); }
+  .badge-normal { background: var(--surface-2); color: var(--text-secondary); }
+
+  .empty { text-align: center; padding: 24px; color: var(--text-muted); font-size: 13px; }
+  .search-box { width: 200px; max-width: 100%; }
+
+  .sales-cols, .sales-cols-h { grid-template-columns: 90px 80px 1.3fr 90px 80px 100px 40px; }
+  .payments-cols, .payments-cols-h { grid-template-columns: 90px 1.3fr 90px 100px 1fr 40px; }
+  .expenses-cols, .expenses-cols-h { grid-template-columns: 90px 110px 1fr 100px 1fr 40px; }
+  .production-cols, .production-cols-h { grid-template-columns: 90px 80px 90px 70px 1fr 40px; }
+  .parties-cols, .parties-cols-h { grid-template-columns: 1.3fr 110px 1fr 90px 70px 40px; }
+
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    .header { padding: 12px; }
+    .card { padding: 12px 14px; }
+    .table-header, .table-row { grid-template-columns: 1fr 1fr !important; font-size: 12px; }
+    .table-header > div:nth-child(n+3), .table-row > div:nth-child(n+3) { grid-column: span 2; }
+  }
+
+  .pl-grid { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; font-size: 13px; }
+  .pl-grid .indent { padding-left: 14px; color: var(--text-secondary); }
+  .pl-grid .total-row { font-weight: 500; padding-top: 8px; border-top: 0.5px solid var(--border-strong); margin-top: 4px; }
+  .pl-right { text-align: right; }
+
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(247,246,242,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .loading-overlay.hidden { display: none; }
+
+  .setup-msg {
+    background: var(--warning-bg);
+    color: var(--warning);
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .setup-msg code { background: rgba(0,0,0,0.05); padding: 1px 6px; border-radius: 3px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">Loading data from Google Sheet…</div>
+
+<div class="container">
+
+  <div id="setup-banner" class="setup-msg" style="display: none;">
+    ⚠️ Setup needed: Edit <code>index.html</code> and replace <code>YOUR_APPS_SCRIPT_URL_HERE</code> with your deployed Apps Script Web App URL.
+  </div>
+
+  <div class="header">
+    <div>
+      <h1>Paver Block ERP</h1>
+      <p class="sub">पेवर ब्लॉक व्यापार प्रबंधन</p>
+    </div>
+    <div class="header-actions">
+      <span id="sync-status">Connecting…</span>
+      <button id="btn-refresh">↻ Refresh</button>
+      <button id="btn-export">Export Excel</button>
+      <button id="btn-reset" class="btn-danger">Reset All</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="sales">Sales / बिक्री</button>
+    <button class="tab-btn" data-tab="payments">Payments / भुगतान</button>
+    <button class="tab-btn" data-tab="expenses">Expenses / खर्च</button>
+    <button class="tab-btn" data-tab="production">Production / उत्पादन</button>
+    <button class="tab-btn" data-tab="parties">Parties / पार्टी</button>
+    <button class="tab-btn" data-tab="reports">Reports / रिपोर्ट</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="panel-dashboard" class="panel">
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-label">Total Sales / कुल बिक्री</div><div class="metric-value" id="kpi-sales">₹0</div></div>
+      <div class="metric"><div class="metric-label">Collected / प्राप्त</div><div class="metric-value" id="kpi-collected" style="color: var(--success);">₹0</div></div>
+      <div class="metric"><div class="metric-label">Outstanding / बकाया</div><div class="metric-value" id="kpi-outstanding" style="color: var(--warning);">₹0</div></div>
+      <div class="metric"><div class="metric-label">Expenses / खर्च</div><div class="metric-value" id="kpi-expenses" style="color: var(--danger);">₹0</div></div>
+      <div class="metric"><div class="metric-label">Net Cash Profit</div><div class="metric-value" id="kpi-profit">₹0</div></div>
+      <div class="metric"><div class="metric-label">Blocks Produced</div><div class="metric-value" id="kpi-produced">0</div></div>
+    </div>
+    <div class="chart-grid">
+      <div class="card"><p class="card-title">Monthly Revenue</p><div class="chart-wrap"><canvas id="chart-monthly"></canvas></div></div>
+      <div class="card"><p class="card-title">Expense Breakdown</p><div class="chart-wrap"><canvas id="chart-expense"></canvas></div></div>
+    </div>
+    <div class="card"><p class="card-title">Color-wise Sales Mix (Sqft)</p><div class="chart-wrap" style="height: 200px;"><canvas id="chart-color"></canvas></div></div>
+  </div>
+
+  <!-- SALES -->
+  <div id="panel-sales" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">New Sale Entry / नई बिक्री</p>
+      <div class="form-grid">
+        <div><label>Date</label><input type="date" id="s-date"></div>
+        <div><label>Challan No.</label><input type="text" id="s-challan" placeholder="e.g. 1234"></div>
+        <div><label>Party / पार्टी</label><input type="text" id="s-party" list="party-list" placeholder="Party name"></div>
+        <div><label>Color / रंग</label><select id="s-color"><option>Red</option><option>Yellow</option><option>White</option><option>Red+Yellow</option><option>Red+White</option><option>Yellow+White</option><option>Mixed</option></select></div>
+        <div><label>Quantity (Sqft)</label><input type="number" id="s-qty" step="0.01" placeholder="0"></div>
+        <div><label>Rate / दर</label><input type="number" id="s-rate" step="0.01" placeholder="0"></div>
+        <div><label>Loading Wages</label><input type="number" id="s-loading" step="0.01" value="0"></div>
+        <div><label>Vehicle No.</label><input type="text" id="s-vehicle" placeholder="UP32..."></div>
+      </div>
+      <div class="form-footer">
+        <div class="amount-display">Amount: <strong id="s-amount">₹0</strong></div>
+        <div class="spacer"></div>
+        <button id="s-save" class="btn-primary">Save Sale</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <p class="card-title" style="margin: 0;">Sales Log</p>
+        <input type="text" id="s-search" class="search-box" placeholder="Search party or challan…">
+      </div>
+      <div class="list-wrap" id="sales-list"></div>
+    </div>
+    <datalist id="party-list"></datalist>
+  </div>
+
+  <!-- PAYMENTS -->
+  <div id="panel-payments" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">Record Payment / भुगतान दर्ज करें</p>
+      <div class="form-grid">
+        <div><label>Date</label><input type="date" id="p-date"></div>
+        <div><label>Party / पार्टी</label><input type="text" id="p-party" list="party-list" placeholder="Party name"></div>
+        <div><label>Amount / राशि</label><input type="number" id="p-amount" step="0.01"></div>
+        <div><label>Mode</label><select id="p-mode"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option></select></div>
+        <div style="grid-column: span 2;"><label>Remarks</label><input type="text" id="p-remarks" placeholder="Optional"></div>
+      </div>
+      <div class="form-footer">
+        <div class="spacer"></div>
+        <button id="p-save" class="btn-success">Save Payment</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="card-title">Payment History</p>
+      <div class="list-wrap" id="payments-list"></div>
+    </div>
+  </div>
+
+  <!-- EXPENSES -->
+  <div id="panel-expenses" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">New Expense / नया खर्च</p>
+      <div class="form-grid">
+        <div><label>Date</label><input type="date" id="e-date"></div>
+        <div><label>Category / श्रेणी</label><select id="e-category">
+          <option>Stone / पत्थर</option><option>Cement / सीमेंट</option><option>Color / रंग</option>
+          <option>Labour / मजदूरी</option><option>Electricity / बिजली</option><option>Fuel / ईंधन</option>
+          <option>Transport / परिवहन</option><option>Machine Repair / मशीन मरम्मत</option>
+          <option>Office / कार्यालय</option><option>Other / अन्य</option>
+        </select></div>
+        <div><label>Amount / राशि</label><input type="number" id="e-amount" step="0.01"></div>
+        <div><label>Paid To</label><input type="text" id="e-paidto" placeholder="Vendor/Person"></div>
+        <div style="grid-column: span 2;"><label>Description</label><input type="text" id="e-desc" placeholder="Details"></div>
+      </div>
+      <div class="form-footer">
+        <div class="spacer"></div>
+        <button id="e-save" class="btn-danger">Save Expense</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="card-title">Expense Log</p>
+      <div class="list-wrap" id="expenses-list"></div>
+    </div>
+  </div>
+
+  <!-- PRODUCTION -->
+  <div id="panel-production" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">Daily Production / दैनिक उत्पादन</p>
+      <div class="form-grid">
+        <div><label>Date</label><input type="date" id="pr-date"></div>
+        <div><label>Color / रंग</label><select id="pr-color"><option>Red</option><option>Yellow</option><option>White</option><option>Mixed</option></select></div>
+        <div><label>Quantity (Sqft)</label><input type="number" id="pr-qty" step="0.01"></div>
+        <div><label>Workers / मजदूर</label><input type="number" id="pr-workers"></div>
+        <div style="grid-column: span 2;"><label>Notes</label><input type="text" id="pr-notes"></div>
+      </div>
+      <div class="form-footer">
+        <div class="spacer"></div>
+        <button id="pr-save">Save Production</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="card-title">Production Log</p>
+      <div class="list-wrap" id="production-list"></div>
+    </div>
+  </div>
+
+  <!-- PARTIES -->
+  <div id="panel-parties" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">Add / Update Party / पार्टी जोड़ें</p>
+      <div class="form-grid">
+        <div><label>Name / नाम</label><input type="text" id="pt-name"></div>
+        <div><label>Contact / संपर्क</label><input type="text" id="pt-phone" placeholder="10 digits"></div>
+        <div><label>Location / स्थान</label><input type="text" id="pt-location"></div>
+        <div><label>Priority</label><select id="pt-priority"><option>NORMAL</option><option>HIGH</option><option>URGENT</option></select></div>
+        <div style="grid-column: span 2;"><label>Address</label><input type="text" id="pt-address"></div>
+      </div>
+      <div class="form-footer">
+        <div class="spacer"></div>
+        <button id="pt-save">Save Party</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="card-title">Party Master</p>
+      <div class="list-wrap" id="parties-list"></div>
+    </div>
+  </div>
+
+  <!-- REPORTS -->
+  <div id="panel-reports" class="panel" style="display: none;">
+    <div class="card">
+      <p class="card-title">Party-wise Outstanding / पार्टी बकाया</p>
+      <div id="outstanding-list"></div>
+    </div>
+    <div class="card">
+      <p class="card-title">Profit & Loss / लाभ हानि</p>
+      <div id="pl-report"></div>
+    </div>
+    <div class="card">
+      <p class="card-title">Monthly Summary / मासिक सारांश</p>
+      <div id="monthly-summary"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// CONFIGURATION - Replace this URL with your Apps Script Web App URL
+// ============================================================
+const API_URL = 'https://script.google.com/macros/s/AKfycbwmQAPEhCHRWYH3xtkvC2qZX0tw3gXwkKZJN37fiFx3HhdvXITkapsUvYQzQLOi1s9z7A/exec';
+// ============================================================
+
+let state = { sales: [], payments: [], expenses: [], production: [], parties: [] };
+let charts = {};
+
+const fmt = (n) => '₹' + Math.round(n || 0).toLocaleString('en-IN');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => new Date().toISOString().slice(0, 10);
+const toNum = (v) => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+
+const statusEl = document.getElementById('sync-status');
+function setStatus(text, cls) {
+  statusEl.textContent = text;
+  statusEl.className = cls || '';
+}
+
+// --- API communication ---
+async function apiGet() {
+  const res = await fetch(API_URL);
+  return res.json();
+}
+
+async function apiPost(body) {
+  // Use text/plain content-type to avoid CORS preflight (Apps Script limitation)
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow'
+  });
+  return res.json();
+}
+
+async function loadData() {
+  if (API_URL === 'YOUR_APPS_SCRIPT_URL_HERE') {
+    document.getElementById('setup-banner').style.display = 'block';
+    document.getElementById('loading').classList.add('hidden');
+    setStatus('Not configured', 'err');
+    return;
+  }
+  setStatus('Loading…', 'working');
+  try {
+    const r = await apiGet();
+    if (!r.ok) throw new Error(r.error);
+    state = normalizeState(r.data);
+    setStatus('✓ Synced', 'ok');
+    render();
+  } catch (err) {
+    setStatus('✗ Error', 'err');
+    alert('Failed to load: ' + err.message + '\n\nCheck your API_URL in index.html.');
+  } finally {
+    document.getElementById('loading').classList.add('hidden');
+  }
+}
+
+function normalizeState(data) {
+  // Ensure numeric fields are numbers (Sheets can return strings)
+  const s = { sales: [], payments: [], expenses: [], production: [], parties: [] };
+  (data.sales || []).forEach(r => s.sales.push({ ...r, qty: toNum(r.qty), rate: toNum(r.rate), amount: toNum(r.amount), loading: toNum(r.loading) }));
+  (data.payments || []).forEach(r => s.payments.push({ ...r, amount: toNum(r.amount) }));
+  (data.expenses || []).forEach(r => s.expenses.push({ ...r, amount: toNum(r.amount) }));
+  (data.production || []).forEach(r => s.production.push({ ...r, qty: toNum(r.qty), workers: toNum(r.workers) }));
+  (data.parties || []).forEach(r => s.parties.push(r));
+  return s;
+}
+
+async function saveRow(table, row) {
+  setStatus('Saving…', 'working');
+  try {
+    const r = await apiPost({ action: 'add', table, row });
+    if (!r.ok) throw new Error(r.error);
+    state = normalizeState(r.data);
+    setStatus('✓ Saved', 'ok');
+    render();
+  } catch (err) {
+    setStatus('✗ Error', 'err');
+    alert('Save failed: ' + err.message);
+  }
+}
+
+async function deleteRow(table, id) {
+  if (!confirm('Delete this entry?')) return;
+  setStatus('Deleting…', 'working');
+  try {
+    const r = await apiPost({ action: 'delete', table, id });
+    if (!r.ok) throw new Error(r.error);
+    state = normalizeState(r.data);
+    setStatus('✓ Deleted', 'ok');
+    render();
+  } catch (err) {
+    setStatus('✗ Error', 'err');
+    alert('Delete failed: ' + err.message);
+  }
+}
+
+async function updateRow(table, row) {
+  setStatus('Saving…', 'working');
+  try {
+    const r = await apiPost({ action: 'update', table, row });
+    if (!r.ok) throw new Error(r.error);
+    state = normalizeState(r.data);
+    setStatus('✓ Saved', 'ok');
+    render();
+  } catch (err) {
+    setStatus('✗ Error', 'err');
+    alert('Update failed: ' + err.message);
+  }
+}
+
+window.delItem = (table, id) => deleteRow(table, id);
+
+// --- Tabs ---
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+    document.getElementById('panel-' + btn.dataset.tab).style.display = 'block';
+    render();
+  };
+});
+
+// Default dates
+['s-date','p-date','e-date','pr-date'].forEach(id => { const el = document.getElementById(id); if (el) el.value = today(); });
+
+// Live amount calc
+const updateAmount = () => {
+  const qty = toNum(document.getElementById('s-qty').value);
+  const rate = toNum(document.getElementById('s-rate').value);
+  document.getElementById('s-amount').textContent = fmt(qty * rate);
+};
+['s-qty','s-rate'].forEach(id => document.getElementById(id).addEventListener('input', updateAmount));
+
+// --- Save handlers ---
+document.getElementById('s-save').onclick = async () => {
+  const qty = toNum(document.getElementById('s-qty').value);
+  const rate = toNum(document.getElementById('s-rate').value);
+  const party = document.getElementById('s-party').value.trim();
+  const challan = document.getElementById('s-challan').value.trim();
+  if (!party || !challan || !qty || !rate) { alert('Fill Challan, Party, Quantity and Rate'); return; }
+  const row = {
+    id: uid(), date: document.getElementById('s-date').value, challan, party,
+    color: document.getElementById('s-color').value, qty, rate, amount: qty * rate,
+    loading: toNum(document.getElementById('s-loading').value),
+    vehicle: document.getElementById('s-vehicle').value.trim()
+  };
+  // Auto-create party if not exists
+  if (!state.parties.find(p => (p.name || '').toLowerCase() === party.toLowerCase())) {
+    await saveRow('parties', { id: uid(), name: party, phone: '', location: '', address: '', priority: 'NORMAL' });
+  }
+  await saveRow('sales', row);
+  ['s-challan','s-qty','s-rate','s-vehicle'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('s-loading').value = '0';
+  document.getElementById('s-amount').textContent = '₹0';
+};
+
+document.getElementById('p-save').onclick = async () => {
+  const amt = toNum(document.getElementById('p-amount').value);
+  const party = document.getElementById('p-party').value.trim();
+  if (!party || !amt) { alert('Fill Party and Amount'); return; }
+  await saveRow('payments', {
+    id: uid(), date: document.getElementById('p-date').value, party, amount: amt,
+    mode: document.getElementById('p-mode').value,
+    remarks: document.getElementById('p-remarks').value.trim()
+  });
+  document.getElementById('p-amount').value = '';
+  document.getElementById('p-remarks').value = '';
+};
+
+document.getElementById('e-save').onclick = async () => {
+  const amt = toNum(document.getElementById('e-amount').value);
+  if (!amt) { alert('Fill Amount'); return; }
+  await saveRow('expenses', {
+    id: uid(), date: document.getElementById('e-date').value,
+    category: document.getElementById('e-category').value, amount: amt,
+    paidto: document.getElementById('e-paidto').value.trim(),
+    desc: document.getElementById('e-desc').value.trim()
+  });
+  ['e-amount','e-paidto','e-desc'].forEach(id => document.getElementById(id).value = '');
+};
+
+document.getElementById('pr-save').onclick = async () => {
+  const qty = toNum(document.getElementById('pr-qty').value);
+  if (!qty) { alert('Fill Quantity'); return; }
+  await saveRow('production', {
+    id: uid(), date: document.getElementById('pr-date').value,
+    color: document.getElementById('pr-color').value, qty,
+    workers: toNum(document.getElementById('pr-workers').value),
+    notes: document.getElementById('pr-notes').value.trim()
+  });
+  ['pr-qty','pr-workers','pr-notes'].forEach(id => document.getElementById(id).value = '');
+};
+
+document.getElementById('pt-save').onclick = async () => {
+  const name = document.getElementById('pt-name').value.trim();
+  if (!name) { alert('Fill Party Name'); return; }
+  const existing = state.parties.find(p => (p.name || '').toLowerCase() === name.toLowerCase());
+  const data = {
+    name, phone: document.getElementById('pt-phone').value.trim(),
+    location: document.getElementById('pt-location').value.trim(),
+    address: document.getElementById('pt-address').value.trim(),
+    priority: document.getElementById('pt-priority').value
+  };
+  if (existing) {
+    await updateRow('parties', { ...existing, ...data });
+  } else {
+    await saveRow('parties', { id: uid(), ...data });
+  }
+  ['pt-name','pt-phone','pt-location','pt-address'].forEach(id => document.getElementById(id).value = '');
+};
+
+document.getElementById('btn-refresh').onclick = () => loadData();
+
+document.getElementById('btn-export').onclick = () => {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.sales), 'Sales');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.payments), 'Payments');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.expenses), 'Expenses');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.production), 'Production');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.parties), 'Parties');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeOutstanding()), 'Outstanding');
+  XLSX.writeFile(wb, 'PaverBlock_ERP_' + today() + '.xlsx');
+};
+
+document.getElementById('btn-reset').onclick = async () => {
+  if (!confirm('This will DELETE ALL DATA from the Sheet. Are you sure?')) return;
+  if (!confirm('Really delete everything? This cannot be undone.')) return;
+  setStatus('Resetting…', 'working');
+  try {
+    const r = await apiPost({ action: 'reset' });
+    if (!r.ok) throw new Error(r.error);
+    state = normalizeState(r.data);
+    setStatus('✓ Reset', 'ok');
+    render();
+  } catch (err) { setStatus('✗ Error', 'err'); alert('Reset failed: ' + err.message); }
+};
+
+// --- Compute ---
+function computeOutstanding() {
+  const map = {};
+  state.sales.forEach(s => { const k = s.party; map[k] = (map[k] || 0) + (s.amount || 0) + (s.loading || 0); });
+  state.payments.forEach(p => { const k = p.party; map[k] = (map[k] || 0) - (p.amount || 0); });
+  return Object.entries(map).filter(([k,v]) => Math.round(v) !== 0).map(([party, due]) => {
+    const pt = state.parties.find(p => (p.name || '').toLowerCase() === party.toLowerCase()) || {};
+    return { party, due: Math.round(due), phone: pt.phone || '', priority: pt.priority || 'NORMAL' };
+  }).sort((a,b) => b.due - a.due);
+}
+
+// --- Render ---
+function renderRow(cols, item, type) {
+  return '<div class="table-row ' + type + '-cols">' +
+    cols.map(c => '<div>' + (c.fmt ? c.fmt(item[c.key], item) : (item[c.key] ?? '')) + '</div>').join('') +
+    '<div><button class="del-btn" onclick="delItem(\'' + type + '\',\'' + item.id + '\')">✕</button></div></div>';
+}
+
+function renderTable(containerId, items, cols, type) {
+  const c = document.getElementById(containerId);
+  if (!items.length) { c.innerHTML = '<div class="empty">No entries yet</div>'; return; }
+  let html = '<div class="table-header ' + type + '-cols-h">' + cols.map(x => '<div>' + x.label + '</div>').join('') + '<div></div></div>';
+  items.slice().reverse().forEach(item => { html += renderRow(cols, item, type); });
+  c.innerHTML = html;
+}
+
+function renderDashboard() {
+  const totalSales = state.sales.reduce((s, x) => s + (x.amount || 0) + (x.loading || 0), 0);
+  const collected = state.payments.reduce((s, x) => s + (x.amount || 0), 0);
+  const expenses = state.expenses.reduce((s, x) => s + (x.amount || 0), 0);
+  const produced = state.production.reduce((s, x) => s + (x.qty || 0), 0);
+
+  document.getElementById('kpi-sales').textContent = fmt(totalSales);
+  document.getElementById('kpi-collected').textContent = fmt(collected);
+  document.getElementById('kpi-outstanding').textContent = fmt(totalSales - collected);
+  document.getElementById('kpi-expenses').textContent = fmt(expenses);
+  document.getElementById('kpi-profit').textContent = fmt(collected - expenses);
+  document.getElementById('kpi-produced').textContent = Math.round(produced).toLocaleString('en-IN');
+
+  const monthly = {};
+  state.sales.forEach(s => { const m = String(s.date || '').slice(0, 7); if (!m) return; monthly[m] = (monthly[m] || 0) + (s.amount || 0) + (s.loading || 0); });
+  const mLabels = Object.keys(monthly).sort();
+  const mData = mLabels.map(k => monthly[k]);
+  if (charts.monthly) charts.monthly.destroy();
+  charts.monthly = new Chart(document.getElementById('chart-monthly'), {
+    type: 'bar', data: { labels: mLabels, datasets: [{ label: 'Revenue', data: mData, backgroundColor: '#378ADD' }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => '₹' + (v/1000).toFixed(0) + 'k' } } } }
+  });
+
+  const exp = {};
+  state.expenses.forEach(e => { exp[e.category] = (exp[e.category] || 0) + (e.amount || 0); });
+  const eLabels = Object.keys(exp); const eData = eLabels.map(k => exp[k]);
+  if (charts.expense) charts.expense.destroy();
+  charts.expense = new Chart(document.getElementById('chart-expense'), {
+    type: 'doughnut', data: { labels: eLabels, datasets: [{ data: eData, backgroundColor: ['#D85A30','#EF9F27','#97C459','#7F77DD','#1D9E75','#D4537E','#378ADD','#888780','#E24B4A','#5DCAA5'] }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { font: { size: 11 }, boxWidth: 10 } } } }
+  });
+
+  const col = {};
+  state.sales.forEach(s => { col[s.color] = (col[s.color] || 0) + (s.qty || 0); });
+  const cLabels = Object.keys(col); const cData = cLabels.map(k => col[k]);
+  if (charts.color) charts.color.destroy();
+  charts.color = new Chart(document.getElementById('chart-color'), {
+    type: 'bar', data: { labels: cLabels, datasets: [{ label: 'Sqft', data: cData, backgroundColor: ['#E24B4A','#EF9F27','#D3D1C7','#D4537E','#AFA9EC','#5DCAA5','#888780'] }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+}
+
+function renderReports() {
+  const out = computeOutstanding();
+  const totalDue = out.reduce((s,x) => s + Math.max(0, x.due), 0);
+  const totalAdv = out.reduce((s,x) => s + Math.min(0, x.due), 0);
+  let html = '<div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Total Outstanding: <strong style="color: var(--warning);">' + fmt(totalDue) + '</strong> | Advance: <strong style="color: var(--success);">' + fmt(Math.abs(totalAdv)) + '</strong></div>';
+  if (!out.length) html += '<div class="empty">No outstanding</div>';
+  else {
+    html += '<div class="table-header" style="grid-template-columns: 1.5fr 1fr 1fr 80px;"><div>Party</div><div>Phone</div><div style="text-align: right;">Due</div><div style="text-align: center;">Priority</div></div>';
+    out.forEach(o => {
+      const cls = o.priority === 'URGENT' ? 'badge-urgent' : o.priority === 'HIGH' ? 'badge-high' : 'badge-normal';
+      const color = o.due > 0 ? 'var(--warning)' : 'var(--success)';
+      html += '<div class="table-row" style="grid-template-columns: 1.5fr 1fr 1fr 80px;"><div>' + o.party + '</div><div style="color: var(--text-secondary);">' + (o.phone || '—') + '</div><div style="text-align: right; color: ' + color + '; font-weight: 500;">' + fmt(o.due) + '</div><div style="text-align: center;"><span class="badge ' + cls + '">' + o.priority + '</span></div></div>';
+    });
+  }
+  document.getElementById('outstanding-list').innerHTML = html;
+
+  const sales = state.sales.reduce((s, x) => s + (x.amount || 0) + (x.loading || 0), 0);
+  const coll = state.payments.reduce((s, x) => s + (x.amount || 0), 0);
+  const exp = state.expenses.reduce((s, x) => s + (x.amount || 0), 0);
+  const expByCat = {};
+  state.expenses.forEach(e => { expByCat[e.category] = (expByCat[e.category] || 0) + (e.amount || 0); });
+
+  let pl = '<div class="pl-grid">';
+  pl += '<div>Total Sales (Billed)</div><div class="pl-right" style="font-weight: 500;">' + fmt(sales) + '</div>';
+  pl += '<div>Cash Collected</div><div class="pl-right" style="font-weight: 500; color: var(--success);">' + fmt(coll) + '</div>';
+  pl += '<div>Outstanding</div><div class="pl-right" style="font-weight: 500; color: var(--warning);">' + fmt(sales - coll) + '</div>';
+  Object.entries(expByCat).forEach(([k,v]) => { pl += '<div class="indent">' + k + '</div><div class="pl-right">' + fmt(v) + '</div>'; });
+  pl += '<div class="total-row">Total Expenses</div><div class="pl-right total-row" style="color: var(--danger);">' + fmt(exp) + '</div>';
+  pl += '<div class="total-row">Net Cash Profit</div><div class="pl-right total-row" style="color: ' + (coll - exp >= 0 ? 'var(--success)' : 'var(--danger)') + ';">' + fmt(coll - exp) + '</div>';
+  pl += '<div style="color: var(--text-secondary);">Gross Profit (Billed - Expenses)</div><div class="pl-right" style="color: var(--text-secondary);">' + fmt(sales - exp) + '</div>';
+  pl += '</div>';
+  document.getElementById('pl-report').innerHTML = pl;
+
+  const months = {};
+  const bucket = (m) => { months[m] = months[m] || { sales:0, coll:0, exp:0, prod:0 }; return months[m]; };
+  state.sales.forEach(s => { const m = String(s.date || '').slice(0,7); if(m) bucket(m).sales += (s.amount || 0) + (s.loading || 0); });
+  state.payments.forEach(p => { const m = String(p.date || '').slice(0,7); if(m) bucket(m).coll += (p.amount || 0); });
+  state.expenses.forEach(e => { const m = String(e.date || '').slice(0,7); if(m) bucket(m).exp += (e.amount || 0); });
+  state.production.forEach(pr => { const m = String(pr.date || '').slice(0,7); if(m) bucket(m).prod += (pr.qty || 0); });
+
+  const mKeys = Object.keys(months).sort().reverse();
+  let ms = '<div class="table-header" style="grid-template-columns: 90px 1fr 1fr 1fr 1fr 1fr;"><div>Month</div><div class="pl-right">Sales</div><div class="pl-right">Collected</div><div class="pl-right">Expenses</div><div class="pl-right">Net Cash</div><div class="pl-right">Produced</div></div>';
+  if (!mKeys.length) ms += '<div class="empty">No data yet</div>';
+  mKeys.forEach(m => { const d = months[m]; ms += '<div class="table-row" style="grid-template-columns: 90px 1fr 1fr 1fr 1fr 1fr;"><div>' + m + '</div><div class="pl-right">' + fmt(d.sales) + '</div><div class="pl-right" style="color: var(--success);">' + fmt(d.coll) + '</div><div class="pl-right" style="color: var(--danger);">' + fmt(d.exp) + '</div><div class="pl-right" style="font-weight: 500;">' + fmt(d.coll - d.exp) + '</div><div class="pl-right">' + Math.round(d.prod).toLocaleString('en-IN') + ' sqft</div></div>'; });
+  document.getElementById('monthly-summary').innerHTML = ms;
+}
+
+function render() {
+  // Update party datalist
+  const dl = document.getElementById('party-list');
+  dl.innerHTML = state.parties.map(p => '<option value="' + (p.name || '').replace(/"/g,'&quot;') + '">').join('');
+
+  const active = document.querySelector('.tab-btn.active').dataset.tab;
+  if (active === 'dashboard') renderDashboard();
+  if (active === 'sales') {
+    const q = (document.getElementById('s-search').value || '').toLowerCase();
+    const filtered = state.sales.filter(s => !q || (s.party || '').toLowerCase().includes(q) || String(s.challan || '').toLowerCase().includes(q));
+    renderTable('sales-list', filtered, [
+      {label:'Date', key:'date'}, {label:'Challan', key:'challan'}, {label:'Party', key:'party'},
+      {label:'Color', key:'color'}, {label:'Qty', key:'qty', fmt: v => Math.round(v) + ' sqft'},
+      {label:'Amount', key:'amount', fmt: (v,i) => fmt((v || 0) + (i.loading || 0))}
+    ], 'sales');
+  }
+  if (active === 'payments') renderTable('payments-list', state.payments, [
+    {label:'Date', key:'date'}, {label:'Party', key:'party'}, {label:'Mode', key:'mode'},
+    {label:'Amount', key:'amount', fmt: fmt}, {label:'Remarks', key:'remarks'}
+  ], 'payments');
+  if (active === 'expenses') renderTable('expenses-list', state.expenses, [
+    {label:'Date', key:'date'}, {label:'Category', key:'category'}, {label:'Paid To', key:'paidto'},
+    {label:'Amount', key:'amount', fmt: fmt}, {label:'Description', key:'desc'}
+  ], 'expenses');
+  if (active === 'production') renderTable('production-list', state.production, [
+    {label:'Date', key:'date'}, {label:'Color', key:'color'}, {label:'Qty', key:'qty', fmt: v => Math.round(v) + ' sqft'},
+    {label:'Workers', key:'workers'}, {label:'Notes', key:'notes'}
+  ], 'production');
+  if (active === 'parties') {
+    const c = document.getElementById('parties-list');
+    if (!state.parties.length) { c.innerHTML = '<div class="empty">No parties yet</div>'; return; }
+    const out = computeOutstanding();
+    const dueMap = {}; out.forEach(o => dueMap[o.party.toLowerCase()] = o.due);
+    let h = '<div class="table-header parties-cols-h"><div>Name</div><div>Phone</div><div>Location</div><div style="text-align: right;">Due</div><div style="text-align: center;">Priority</div><div></div></div>';
+    state.parties.forEach(p => {
+      const due = dueMap[(p.name || '').toLowerCase()] || 0;
+      const cls = p.priority === 'URGENT' ? 'badge-urgent' : p.priority === 'HIGH' ? 'badge-high' : 'badge-normal';
+      h += '<div class="table-row parties-cols"><div>' + (p.name || '') + '</div><div>' + (p.phone || '—') + '</div><div>' + (p.location || '—') + '</div><div style="text-align: right; font-weight: 500; color: ' + (due > 0 ? 'var(--warning)' : due < 0 ? 'var(--success)' : 'var(--text-secondary)') + ';">' + fmt(due) + '</div><div style="text-align: center;"><span class="badge ' + cls + '">' + (p.priority || 'NORMAL') + '</span></div><div><button class="del-btn" onclick="delItem(\'parties\',\'' + p.id + '\')">✕</button></div></div>';
+    });
+    c.innerHTML = h;
+  }
+  if (active === 'reports') renderReports();
+}
+
+document.getElementById('s-search').addEventListener('input', render);
+
+// Kick off
+loadData();
+</script>
+
+</body>
+</html>
